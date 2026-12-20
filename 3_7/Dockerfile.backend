@@ -1,0 +1,9 @@
+FROM golang:1.24-alpine
+WORKDIR /src
+COPY code/example-backend .
+RUN CGO_ENABLED=0 go build -o /usr/local/bin/server . && rm -rf /src /go/pkg/mod /root/.cache/go-build
+WORKDIR /app
+ENV REQUEST_ORIGIN=http://localhost:5001
+EXPOSE 8080
+USER 10001:10001
+CMD ["/usr/local/bin/server"]
