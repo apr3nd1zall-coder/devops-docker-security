@@ -1,0 +1,35 @@
+name: Deploy Docker status to Render
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: apr3nd1z/docker-status
+    steps:
+      - name: Check that the Render deploy hook is configured
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::Configure RENDER_DEPLOY_HOOK in repository secrets."
+            exit 1
+          fi
+      - uses: docker/login-action@v4
+        with:
+          username: apr3nd1z
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Publish the exercise 1.16 application for this commit
+        run: |
+          printf 'FROM %s:1.0\n' "$IMAGE" | docker build --pull --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$IMAGE:$GITHUB_SHA" -
+          docker push "$IMAGE:$GITHUB_SHA"
+      - name: Deploy that image to Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          encoded_image=$(jq -rn --arg image "docker.io/$IMAGE:$GITHUB_SHA" '$image | @uri')
+          curl --fail --silent --show-error --max-time 30 --request POST "$RENDER_DEPLOY_HOOK&imgURL=$encoded_image" | jq -e '.deploy.id // .id'
